@@ -194,6 +194,7 @@ td.vv{font-family:"Courier New",Menlo,Consolas,monospace;font-size:.9rem}
   <a href="#traps">Common traps</a>
   <a href="#vocab">Flashcards</a>
   <a href="#quiz">Quiz</a>
+  <a href="#report">Canvas report</a>
   <div class="prog">
     <div>Tracers solved: <b id="pt">0</b>/<span id="ptn">0</span></div>
     <div class="bar"><i id="pbar"></i></div>
@@ -978,7 +979,7 @@ i ← <span class="apn">1</span>
     <div class="scroll"><table id="srtab"></table></div>
   </div>
   <div class="tracer" data-id="t38" data-answer="sorted~~in order~~in sorted order" data-topic="Searching">
-  <div class="q">Binary search needs the data to be ____ . (one word)</div>
+  <div class="q">Binary search needs the data to be ____. (one word)</div>
   <div class="ans"><input type="text" aria-label="Your answer" autocomplete="off" spellcheck="false"><button class="pri check">Check</button><button class="reveal">Show me</button></div>
   <div class="out"><div class="verdict"></div><p>Binary search keeps the half that could contain the target, which only works when the data is in order.</p></div>
 </div>
@@ -1105,7 +1106,7 @@ i ← <span class="apn">1</span>
   <div class="out"><div class="verdict"></div><p>RANDOM(a, b) includes both ends, so it can return 1, 2, 3, 4, 5, or 6.</p></div>
 </div>
   <div class="tracer" data-id="t48" data-answer="bias~~biased" data-topic="Simulations">
-  <div class="q">A simulation leaves out some real-world details. The results can then contain ____ . (one word)</div>
+  <div class="q">A simulation leaves out some real-world details. The results can then contain ____. (one word)</div>
   <div class="ans"><input type="text" aria-label="Your answer" autocomplete="off" spellcheck="false"><button class="pri check">Check</button><button class="reveal">Show me</button></div>
   <div class="out"><div class="verdict"></div><p>The choices about what to include or leave out can make a simulation’s results biased.</p></div>
 </div>
@@ -1166,6 +1167,27 @@ i ← <span class="apn">1</span>
   <div class="score" id="scorebox" style="display:none"></div>
   <p><button class="pri" id="grade">Show my score</button> <button id="requiz">Start over</button></p>
 </section>
+
+<section id="report">
+  <h2>Progress report for Canvas</h2>
+  <p class="sub">Enter your first name and last initial, then generate and copy your report to paste into your Canvas assignment.</p>
+  <div class="widget" id="repbox">
+    <div class="row">
+      <label>First name
+        <input type="text" id="stuFirst" autocomplete="given-name" placeholder="e.g., Jordan" style="width:160px;padding:7px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);font-size:1rem">
+      </label>
+      <label>Last initial
+        <input type="text" id="stuLast" maxlength="1" autocomplete="family-name" placeholder="M" style="width:56px;text-align:center;text-transform:uppercase;padding:7px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);font-size:1rem">
+      </label>
+    </div>
+    <div class="row">
+      <button class="pri" id="genRep">Generate report</button>
+      <button id="copyRep" disabled>Copy for Canvas</button>
+    </div>
+    <div class="verdict" id="repMsg" style="display:none" aria-live="polite"></div>
+    <textarea id="repOut" readonly placeholder="Your formatted Canvas report will appear here..." aria-label="Generated Canvas report"></textarea>
+  </div>
+</section>
 </main>
 </div>
 
@@ -1177,8 +1199,8 @@ i ← <span class="apn">1</span>
   var KEY='apcsp-u5-v1';
   function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(st){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
-  var state=load(); state.solved=state.solved||{}; state.best=state.best||null;
-  function norm(s){ return s.replace(/[\[\],;]/g,' ').replace(/\s+/g,' ').replace(/\s*\|\s*/g,'|').trim().toLowerCase().replace(/\.$/,''); }
+  var state=load(); state.solved=state.solved||{}; state.best=state.best||null; state.quizPicks=state.quizPicks||{}; state.student=state.student||{first:'',lastInitial:''};
+  function norm(s){ return s.replace(/["'\u201C\u201D\u2018\u2019\[\],;]/g,' ').replace(/\s+/g,' ').replace(/\s*\|\s*/g,'|').trim().toLowerCase().replace(/\.$/,''); }
   var tracers=Array.prototype.slice.call(document.querySelectorAll('.tracer[data-id]'));
   document.getElementById('ptn').textContent=tracers.length;
   tracers.forEach(function(t){
@@ -1199,7 +1221,7 @@ i ← <span class="apn">1</span>
     document.getElementById('pq').textContent=state.best==null?'\u2014':state.best+'/'+Q.length;
   }
   document.getElementById('reset').addEventListener('click',function(){
-    if(confirm('Clear your saved progress on this device?')){ state={solved:{},best:null}; save(state); location.reload(); }
+    if(confirm('Clear your saved progress on this device?')){ state={solved:{},best:null,quizPicks:{},student:{first:'',lastInitial:''},proj:{req:{}}}; save(state); location.reload(); }
   });
   // ======================================================================
   // AP exam-reference-sheet pseudocode interpreter (lists are 1-indexed)
@@ -1792,8 +1814,20 @@ i ← <span class="apn">1</span>
   document.getElementById('qintro').textContent=Q.length+' questions in AP style. Pick an answer to see the reasoning; your best score saves.';
   function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
   function fmt(s){ return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>'); }
-  function buildQuiz(){
-    box.innerHTML=''; picks={};
+  function applyPickUI(d, q, j){
+    d.querySelectorAll('.opt').forEach(function(o,k){
+      o.classList.remove('right','wrong');
+      if(k===q.a) o.classList.add('right');
+      else if(k===j) o.classList.add('wrong');
+    });
+    d.querySelector('.why').classList.add('show');
+    d.querySelectorAll('input').forEach(function(x){ x.disabled=true; });
+  }
+  function buildQuiz(clearSaved){
+    box.innerHTML='';
+    if(clearSaved){ state.quizPicks={}; save(state); }
+    picks={};
+    Object.keys(state.quizPicks).forEach(function(k){ picks[k]=state.quizPicks[k]; });
     Q.forEach(function(q,i){
       var d=document.createElement('div'); d.className='qz'+(q.m?' mono':'');
       var h='<div class="stem">'+(i+1)+'. '+fmt(q.s)+'</div>';
@@ -1803,17 +1837,26 @@ i ← <span class="apn">1</span>
       d.innerHTML=h;
       d.querySelectorAll('input').forEach(function(r){
         r.addEventListener('change',function(){
-          var j=parseInt(r.value,10); picks[i]=j;
-          d.querySelectorAll('.opt').forEach(function(o,k){ o.classList.remove('right','wrong'); if(k===q.a) o.classList.add('right'); else if(k===j) o.classList.add('wrong'); });
-          d.querySelector('.why').classList.add('show');
-          d.querySelectorAll('input').forEach(function(x){ x.disabled=true; });
+          var j=parseInt(r.value,10);
+          picks[i]=j;
+          state.quizPicks[i]=j;
+          applyPickUI(d, q, j);
+          var curScore=0;
+          Q.forEach(function(qq,idx){ if(picks[idx]===qq.a) curScore++; });
+          if(state.best==null||curScore>state.best){ state.best=curScore; }
+          save(state);
+          updateProg();
         });
       });
+      if(picks[i]!==undefined){
+        var savedRadio=d.querySelector('input[value="'+picks[i]+'"]');
+        if(savedRadio){ savedRadio.checked=true; applyPickUI(d, q, picks[i]); }
+      }
       box.appendChild(d);
     });
     document.getElementById('scorebox').style.display='none';
   }
-  buildQuiz();
+  buildQuiz(false);
   document.getElementById('grade').addEventListener('click',function(){
     var n=0, byTopic={};
     Q.forEach(function(q,i){ byTopic[q.t]=byTopic[q.t]||{n:0,c:0}; byTopic[q.t].n++; if(picks[i]===q.a){ n++; byTopic[q.t].c++; } });
@@ -1824,8 +1867,101 @@ i ← <span class="apn">1</span>
     if(state.best==null||n>state.best){ state.best=n; save(state); }
     document.getElementById('pq').textContent=state.best+'/'+Q.length;
   });
-  document.getElementById('requiz').addEventListener('click',buildQuiz);
+  document.getElementById('requiz').addEventListener('click',function(){ buildQuiz(true); });
   updateProg();
+
+  // ---------- Canvas progress report ----------
+  var stuFirst=document.getElementById('stuFirst');
+  var stuLast=document.getElementById('stuLast');
+  var repOut=document.getElementById('repOut');
+  var repMsg=document.getElementById('repMsg');
+  var copyRep=document.getElementById('copyRep');
+
+  stuFirst.value=state.student.first||'';
+  stuLast.value=state.student.lastInitial||'';
+
+  function saveStudent(){
+    state.student.first=stuFirst.value.trim();
+    state.student.lastInitial=stuLast.value.replace(/[^a-zA-Z]/g,'').slice(0,1).toUpperCase();
+    stuLast.value=state.student.lastInitial;
+    save(state);
+  }
+  stuFirst.addEventListener('input',saveStudent);
+  stuLast.addEventListener('input',saveStudent);
+
+  function showRepMsg(ok, text){
+    repMsg.style.display='block';
+    repMsg.className='verdict '+(ok?'ok':'bad');
+    repMsg.textContent=text;
+  }
+
+  document.getElementById('genRep').addEventListener('click',function(){
+    saveStudent();
+    var first=state.student.first, lastI=state.student.lastInitial;
+    if(!first||!lastI){
+      showRepMsg(false,'Please enter both your first name and the initial of your last name.');
+      repOut.value='';
+      copyRep.disabled=true;
+      return;
+    }
+
+    var tTotal=tracers.length, tSolved=0, tTopics={};
+    tracers.forEach(function(t){
+      var tp=t.dataset.topic||'Other';
+      tTopics[tp]=tTopics[tp]||{s:0,n:0};
+      tTopics[tp].n++;
+      if(state.solved[t.dataset.id]){ tSolved++; tTopics[tp].s++; }
+    });
+
+    var pDone=0;
+    preqs.forEach(function(c){ if(c.checked) pDone++; });
+
+    var qAnswered=Object.keys(picks).length, qCorrect=0, qTopics={};
+    Q.forEach(function(q,i){
+      qTopics[q.t]=qTopics[q.t]||{c:0,n:0};
+      qTopics[q.t].n++;
+      if(picks[i]===q.a){ qCorrect++; qTopics[q.t].c++; }
+    });
+
+    var lines=[
+      '=== AP CSP Unit 5 Progress Report ===',
+      'Student: ' + first + ' ' + lastI + '.',
+      'Date: ' + new Date().toLocaleString(),
+      '',
+      'TRACERS SOLVED: ' + tSolved + ' / ' + tTotal + ' (' + Math.round(100*tSolved/tTotal) + '%)',
+      Object.keys(tTopics).map(function(tp){
+        return '  - ' + tp + ': ' + tTopics[tp].s + '/' + tTopics[tp].n;
+      }).join('\n'),
+      '',
+      'PROJECT CHECKLIST: ' + pDone + ' / ' + preqs.length + ' requirements met',
+      '',
+      'UNIT QUIZ:',
+      '  - Current attempt: ' + qCorrect + ' / ' + Q.length + ' (' + qAnswered + ' answered)',
+      '  - Best score: ' + (state.best==null ? 'Not started' : state.best + ' / ' + Q.length + ' (' + Math.round(100*state.best/Q.length) + '%)'),
+      Object.keys(qTopics).map(function(tp){
+        return '  - ' + tp + ': ' + qTopics[tp].c + '/' + qTopics[tp].n;
+      }).join('\n')
+    ];
+
+    repOut.value=lines.join('\n');
+    copyRep.disabled=false;
+    showRepMsg(true,'Report ready. Click "Copy for Canvas" and paste it into your Canvas text entry box.');
+  });
+
+  copyRep.addEventListener('click',function(){
+    if(!repOut.value) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(repOut.value).then(function(){
+        showRepMsg(true,'Copied to clipboard! Paste it directly into Canvas.');
+      }).catch(function(){
+        repOut.select(); document.execCommand('copy');
+        showRepMsg(true,'Copied to clipboard! Paste it directly into Canvas.');
+      });
+    } else {
+      repOut.select(); document.execCommand('copy');
+      showRepMsg(true,'Copied to clipboard! Paste it directly into Canvas.');
+    }
+  });
 
   // ---------- nav ----------
   var links=document.querySelectorAll('#nav a'), secs=document.querySelectorAll('main>section');
