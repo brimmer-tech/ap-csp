@@ -1184,7 +1184,6 @@ i ← <span class="apn">1</span>
     <div class="row">
       <button class="pri" id="genRep">Generate report</button>
       <button id="copyRep" disabled>Copy for Canvas</button>
-      <button id="resetRep">Reset my progress</button>
     </div>
     <div class="verdict" id="repMsg" style="display:none" aria-live="polite"></div>
     <textarea id="repOut" readonly placeholder="Your formatted Canvas report will appear here..." aria-label="Generated Canvas report"></textarea>
@@ -1205,7 +1204,7 @@ i ← <span class="apn">1</span>
   state.solved=state.solved||{};
   state.revealed=state.revealed||{};
   if(state.best===undefined) state.best=null;
-  if(typeof state.quizAttempts!=='number') state.quizAttempts=0;
+  state.quizPicks=state.quizPicks||{};
   state.student=state.student||{first:'',lastInitial:''};
 
   function norm(s){ return s.replace(/["'\u201C\u201D\u2018\u2019\[\],;]/g,' ').replace(/\s+/g,' ').replace(/\s*\|\s*/g,'|').trim().toLowerCase().replace(/\.$/,''); }
@@ -1242,16 +1241,13 @@ i ← <span class="apn">1</span>
     document.getElementById('pbar').style.width=(100*n/tracers.length)+'%';
     document.getElementById('pq').textContent=state.best==null?'\u2014':state.best+'/'+Q.length;
   }
-  function resetProgress(){
+  document.getElementById('reset').addEventListener('click',function(){
     if(confirm('Clear your saved progress on this device?')){
-      state={solved:{},revealed:{},best:null,quizAttempts:0,student:{first:'',lastInitial:''},proj:{req:{}}};
+      state={solved:{},revealed:{},best:null,quizPicks:{},student:{first:'',lastInitial:''},proj:{req:{}}};
       save(state);
       location.reload();
     }
-  }
-  document.getElementById('reset').addEventListener('click',resetProgress);
-  document.getElementById('resetRep').addEventListener('click',resetProgress);
-
+  });
   // ======================================================================
   // AP exam-reference-sheet pseudocode interpreter (lists are 1-indexed)
   // ======================================================================
@@ -1310,6 +1306,7 @@ i ← <span class="apn">1</span>
       throw new APErr('parse',t.line,'Unexpected “'+t.v+'”.');
     }
     function unary(){ if(isOp('-')){ var ln=toks[i].line; i++; return {t:'neg',e:unary(),line:ln}; } return primary(); }
+    // MOD is a keyword operator at multiplicative level
     function mulWithMod(){ var l=unary(); while((toks[i]&&toks[i].k==='op'&&(toks[i].v==='*'||toks[i].v==='/'))||isId('MOD')){ var op=isId('MOD')?'MOD':toks[i].v, ln=toks[i].line; i++; var r=unary(); l={t:'bin',op:op,l:l,r:r,line:ln}; } return l; }
     function addE2(){ var l=mulWithMod(); while(toks[i]&&toks[i].k==='op'&&(toks[i].v==='+'||toks[i].v==='-')){ var op=toks[i].v, ln=toks[i].line; i++; var r=mulWithMod(); l={t:'bin',op:op,l:l,r:r,line:ln}; } return l; }
     var relE=level(addE2,['=','≠','<','>','≤','≥']);
@@ -1479,7 +1476,6 @@ i ← <span class="apn">1</span>
     return {ok:true,v:res.vars.__result};
   }
   w.__apRun=apRun; w.__apEval=apEvalExpr; w.__apFmt=apFmt;
-
   // ---------- highlighting for code listings ----------
   function escH(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   var HL_RE=/(\/\/[^\n]*)|("(?:[^"\n])*")|(\b\d+(?:\.\d+)?\b)|\b(PROCEDURE|RETURN|IF|ELSE|REPEAT|TIMES|UNTIL|FOR|EACH|IN|DISPLAY|APPEND|INSERT|REMOVE|LENGTH|RANDOM|AND|OR|NOT|MOD|true|false)\b/g;
@@ -1690,7 +1686,6 @@ i ← <span class="apn">1</span>
   }
   w.__bsearch=bsFrames;
   var srlist=document.getElementById('srlist'), srtar=document.getElementById('srtar'), srcells=document.getElementById('srcells'), srtab=document.getElementById('srtab'), srres=document.getElementById('srres'), srI=0, srB=null, srL=null;
-  var srNums=[];
   function srLoad(){
     var parts=srlist.value.split(',').map(function(s){ return s.trim(); }).filter(function(s){ return s!==''; }), nums=parts.map(Number), t=Number(srtar.value);
     srcells.innerHTML=''; srtab.innerHTML='';
@@ -1698,6 +1693,7 @@ i ← <span class="apn">1</span>
     for(var k=1;k<nums.length;k++) if(nums[k]<nums[k-1]){ srres.textContent='Binary search needs sorted data, and this list is not sorted. Put the numbers in increasing order first.'; srB=null; ['srnext','srback','srrun','srreset'].forEach(function(id){ document.getElementById(id).disabled=true; }); return; }
     srB=bsFrames(nums,t); var idx=nums.indexOf(t); srL={checks:idx>=0?idx+1:nums.length,found:idx>=0}; srI=0; srNums=nums; srDraw();
   }
+  var srNums=[];
   function srDraw(){
     if(!srB) return;
     var F=srB.frames, shown=Math.min(srI+1,F.length), cur=F[Math.min(srI,F.length-1)];
@@ -1758,7 +1754,7 @@ i ← <span class="apn">1</span>
 
   // ---------- Simulation ----------
   function simExpected(dice){
-    var e={}, k;
+    var e={}, k, d;
     if(dice===1){ for(k=1;k<=6;k++) e[k]=100/6; return e; }
     for(k=2;k<=12;k++){ var ways=6-Math.abs(k-7); e[k]=100*ways/36; }
     return e;
@@ -1847,4 +1843,170 @@ i ← <span class="apn">1</span>
   });
 
   // ---------- quiz ----------
-  var Q=[{"t": "Procedures", "s": "What is displayed?", "o": ["5", "50", "55", "110"], "a": 2, "w": "The call returns 50 + (50 × 0.1) = 55. The 5 is only the tax, and 50 is the price without it.", "c": "PROCEDURE addTax(price)\n{\n    RETURN(price + (price * 0.1))\n}\nDISPLAY(addTax(50))"}, {"t": "Procedures", "s": "In `PROCEDURE area(width, height)`, which are the parameters?", "o": ["width and height", "the values passed when area is called", "the number that area returns", "area"], "a": 0, "w": "Parameters are the input variables named in the definition. The values passed in a call are arguments."}, {"t": "Procedures", "s": "What is displayed?", "o": ["2 4 8 1", "4 8 1 2", "1 2 4 8", "1 4 8 2"], "a": 3, "w": "The main program shows 1, then the call to show runs (it shows 4 and 8), and the program continues with 2.", "c": "PROCEDURE show(n)\n{\n    DISPLAY(n)\n    DISPLAY(n * 2)\n}\nDISPLAY(1)\nshow(4)\nDISPLAY(2)"}, {"t": "Procedures", "s": "Which is a benefit of procedural abstraction?", "o": ["The procedure always runs faster", "A programmer can use a procedure by knowing what it does without knowing how it works", "The program no longer needs any variables", "A procedure can never contain errors"], "a": 1, "w": "Procedural abstraction gives a process a name, so it can be used without knowing the details inside. It also makes code easier to read and reuse."}, {"t": "Libraries", "s": "What does an application program interface (API) specify?", "o": ["The color theme of a library", "The number of people who use a library", "How fast a computer runs", "How the procedures in a library behave and how to use them"], "a": 3, "w": "An API describes how procedures behave and how other programs can use them, which is what you read to learn the parameters and return values."}, {"t": "Logic", "s": "What is displayed?", "o": ["true", "false", "a", "an error"], "a": 0, "w": "NOT a is NOT false, which is true. true AND b (true) is true.", "c": "a ← false\nb ← true\nDISPLAY((NOT a) AND b)"}, {"t": "Logic", "s": "Which expression is equivalent to `NOT (a OR b)`?", "o": ["(NOT a) OR (NOT b)", "(NOT a) AND (NOT b)", "a AND b", "NOT a"], "a": 1, "w": "De Morgan’s law: negate each part and switch OR to AND.", "m": 1}, {"t": "Logic", "s": "What is displayed?", "o": ["10", "15", "20", "30"], "a": 2, "w": "After two passes score is 20 and lives is 1. The condition score ≥ 20 is true, so the loop stops even though lives is not 0.", "c": "lives ← 3\nscore ← 0\nREPEAT UNTIL ((lives = 0) OR (score ≥ 20))\n{\n    score ← score + 10\n    lives ← lives - 1\n}\nDISPLAY(score)"}, {"t": "Lists", "s": "What is displayed?", "o": ["20 4", "40 4", "40 3", "30 4"], "a": 1, "w": "aList[2] gets the value of aList[4], which is 40. The length does not change.", "c": "aList ← [10, 20, 30, 40]\naList[2] ← aList[4]\nDISPLAY(aList[2])\nDISPLAY(LENGTH(aList))"}, {"t": "Lists", "s": "What is displayed?", "o": ["2", "3", "9", "an error"], "a": 0, "w": "INSERT makes [1, 9, 2, 3]. REMOVE at 4 removes the 3, leaving [1, 9, 2]. Index 3 holds 2.", "c": "aList ← [1, 2, 3]\nINSERT(aList, 2, 9)\nREMOVE(aList, 4)\nDISPLAY(aList[3])"}, {"t": "Lists", "s": "What happens when this runs?", "o": ["It displays 7", "It displays 5", "The program stops with an error", "It displays 0"], "a": 2, "w": "LENGTH(aList) + 1 is 4, which is past the end of a 3-element list. An index above LENGTH makes the program stop with an error.", "c": "aList ← [5, 6, 7]\nDISPLAY(aList[LENGTH(aList) + 1])"}, {"t": "List algorithms", "s": "What is displayed?", "o": ["80", "85", "90", "340"], "a": 1, "w": "FOR EACH adds the scores to get 340. Dividing by LENGTH (4) gives 85.", "c": "scores ← [70, 80, 90, 100]\ntotal ← 0\nFOR EACH s IN scores\n{\n    total ← total + s\n}\nDISPLAY(total / LENGTH(scores))"}, {"t": "List algorithms", "s": "What is displayed?", "o": ["-8", "-3", "-1", "0"], "a": 3, "w": "max starts at 0, and no element in the list is greater than 0, so the code reports 0, which is not even in the list. It should start with the first element.", "c": "nums ← [-3, -8, -1]\nmax ← 0\nFOR EACH n IN nums\n{\n    IF (n > max)\n    {\n        max ← n\n    }\n}\nDISPLAY(max)"}, {"t": "Sorting", "s": "Which algorithm repeatedly compares neighboring values and swaps them when they are out of order?", "o": ["Selection sort", "Insertion sort", "Bubble sort", "Binary search"], "a": 2, "w": "That describes bubble sort. Selection sort picks the smallest remaining value, and insertion sort inserts each value into a sorted part."}, {"t": "Searching", "s": "Which is required before a binary search can be used?", "o": ["The list is sorted", "The list has an even number of values", "The list contains no repeated values", "The list is stored in a variable named list"], "a": 0, "w": "Binary search eliminates half of the data each step based on comparing with the middle value, which only works when the data is in order."}, {"t": "Searching", "s": "A sorted list has 15 values. At most how many values does a binary search check?", "o": ["3", "4", "8", "15"], "a": 1, "w": "Each check halves the remaining values: 15, 7, 3, 1. That is at most 4 checks."}, {"t": "Searching", "s": "A sorted list has 1000 values. At most how many values does a binary search check?", "o": ["10", "100", "500", "1000"], "a": 0, "w": "Halving 1000 repeatedly gets to 1 in about 10 steps (2 to the 10th power is 1024). A linear search could need up to 1000 checks."}, {"t": "Efficiency", "s": "Which algorithm runs in an unreasonable amount of time?", "o": ["One that takes about n steps", "One that takes about n² steps", "One that takes about 2ⁿ steps", "One that takes about n³ steps"], "a": 2, "w": "Exponential growth (such as 2ⁿ) and factorial growth are unreasonable. Polynomial growth (n, n², n³) is reasonable."}, {"t": "Efficiency", "s": "What is a heuristic?", "o": ["An approach that is guaranteed to find the best solution", "A problem with a yes/no answer", "A collection of procedures in a library", "An approach that finds a good solution when the best is impractical to find, but is not guaranteed to be the best"], "a": 3, "w": "Heuristics trade a guarantee of the best answer for a good answer in a reasonable amount of time."}, {"t": "Simulations", "s": "
+  var Q=[{"t": "Procedures", "s": "What is displayed?", "o": ["5", "50", "55", "110"], "a": 2, "w": "The call returns 50 + (50 × 0.1) = 55. The 5 is only the tax, and 50 is the price without it.", "c": "PROCEDURE addTax(price)\n{\n    RETURN(price + (price * 0.1))\n}\nDISPLAY(addTax(50))"}, {"t": "Procedures", "s": "In `PROCEDURE area(width, height)`, which are the parameters?", "o": ["width and height", "the values passed when area is called", "the number that area returns", "area"], "a": 0, "w": "Parameters are the input variables named in the definition. The values passed in a call are arguments."}, {"t": "Procedures", "s": "What is displayed?", "o": ["2 4 8 1", "4 8 1 2", "1 2 4 8", "1 4 8 2"], "a": 3, "w": "The main program shows 1, then the call to show runs (it shows 4 and 8), and the program continues with 2.", "c": "PROCEDURE show(n)\n{\n    DISPLAY(n)\n    DISPLAY(n * 2)\n}\nDISPLAY(1)\nshow(4)\nDISPLAY(2)"}, {"t": "Procedures", "s": "Which is a benefit of procedural abstraction?", "o": ["The procedure always runs faster", "A programmer can use a procedure by knowing what it does without knowing how it works", "The program no longer needs any variables", "A procedure can never contain errors"], "a": 1, "w": "Procedural abstraction gives a process a name, so it can be used without knowing the details inside. It also makes code easier to read and reuse."}, {"t": "Libraries", "s": "What does an application program interface (API) specify?", "o": ["The color theme of a library", "The number of people who use a library", "How fast a computer runs", "How the procedures in a library behave and how to use them"], "a": 3, "w": "An API describes how procedures behave and how other programs can use them, which is what you read to learn the parameters and return values."}, {"t": "Logic", "s": "What is displayed?", "o": ["true", "false", "a", "an error"], "a": 0, "w": "NOT a is NOT false, which is true. true AND b (true) is true.", "c": "a ← false\nb ← true\nDISPLAY((NOT a) AND b)"}, {"t": "Logic", "s": "Which expression is equivalent to `NOT (a OR b)`?", "o": ["(NOT a) OR (NOT b)", "(NOT a) AND (NOT b)", "a AND b", "NOT a"], "a": 1, "w": "De Morgan’s law: negate each part and switch OR to AND.", "m": 1}, {"t": "Logic", "s": "What is displayed?", "o": ["10", "15", "20", "30"], "a": 2, "w": "After two passes score is 20 and lives is 1. The condition score ≥ 20 is true, so the loop stops even though lives is not 0.", "c": "lives ← 3\nscore ← 0\nREPEAT UNTIL ((lives = 0) OR (score ≥ 20))\n{\n    score ← score + 10\n    lives ← lives - 1\n}\nDISPLAY(score)"}, {"t": "Lists", "s": "What is displayed?", "o": ["20 4", "40 4", "40 3", "30 4"], "a": 1, "w": "aList[2] gets the value of aList[4], which is 40. The length does not change.", "c": "aList ← [10, 20, 30, 40]\naList[2] ← aList[4]\nDISPLAY(aList[2])\nDISPLAY(LENGTH(aList))"}, {"t": "Lists", "s": "What is displayed?", "o": ["2", "3", "9", "an error"], "a": 0, "w": "INSERT makes [1, 9, 2, 3]. REMOVE at 4 removes the 3, leaving [1, 9, 2]. Index 3 holds 2.", "c": "aList ← [1, 2, 3]\nINSERT(aList, 2, 9)\nREMOVE(aList, 4)\nDISPLAY(aList[3])"}, {"t": "Lists", "s": "What happens when this runs?", "o": ["It displays 7", "It displays 5", "The program stops with an error", "It displays 0"], "a": 2, "w": "LENGTH(aList) + 1 is 4, which is past the end of a 3-element list. An index above LENGTH makes the program stop with an error.", "c": "aList ← [5, 6, 7]\nDISPLAY(aList[LENGTH(aList) + 1])"}, {"t": "List algorithms", "s": "What is displayed?", "o": ["80", "85", "90", "340"], "a": 1, "w": "FOR EACH adds the scores to get 340. Dividing by LENGTH (4) gives 85.", "c": "scores ← [70, 80, 90, 100]\ntotal ← 0\nFOR EACH s IN scores\n{\n    total ← total + s\n}\nDISPLAY(total / LENGTH(scores))"}, {"t": "List algorithms", "s": "What is displayed?", "o": ["-8", "-3", "-1", "0"], "a": 3, "w": "max starts at 0, and no element in the list is greater than 0, so the code reports 0, which is not even in the list. It should start with the first element.", "c": "nums ← [-3, -8, -1]\nmax ← 0\nFOR EACH n IN nums\n{\n    IF (n > max)\n    {\n        max ← n\n    }\n}\nDISPLAY(max)"}, {"t": "Sorting", "s": "Which algorithm repeatedly compares neighboring values and swaps them when they are out of order?", "o": ["Selection sort", "Insertion sort", "Bubble sort", "Binary search"], "a": 2, "w": "That describes bubble sort. Selection sort picks the smallest remaining value, and insertion sort inserts each value into a sorted part."}, {"t": "Searching", "s": "Which is required before a binary search can be used?", "o": ["The list is sorted", "The list has an even number of values", "The list contains no repeated values", "The list is stored in a variable named list"], "a": 0, "w": "Binary search eliminates half of the data each step based on comparing with the middle value, which only works when the data is in order."}, {"t": "Searching", "s": "A sorted list has 15 values. At most how many values does a binary search check?", "o": ["3", "4", "8", "15"], "a": 1, "w": "Each check halves the remaining values: 15, 7, 3, 1. That is at most 4 checks."}, {"t": "Searching", "s": "A sorted list has 1000 values. At most how many values does a binary search check?", "o": ["10", "100", "500", "1000"], "a": 0, "w": "Halving 1000 repeatedly gets to 1 in about 10 steps (2 to the 10th power is 1024). A linear search could need up to 1000 checks."}, {"t": "Efficiency", "s": "Which algorithm runs in an unreasonable amount of time?", "o": ["One that takes about n steps", "One that takes about n² steps", "One that takes about 2ⁿ steps", "One that takes about n³ steps"], "a": 2, "w": "Exponential growth (such as 2ⁿ) and factorial growth are unreasonable. Polynomial growth (n, n², n³) is reasonable."}, {"t": "Efficiency", "s": "What is a heuristic?", "o": ["An approach that is guaranteed to find the best solution", "A problem with a yes/no answer", "A collection of procedures in a library", "An approach that finds a good solution when the best is impractical to find, but is not guaranteed to be the best"], "a": 3, "w": "Heuristics trade a guarantee of the best answer for a good answer in a reasonable amount of time."}, {"t": "Simulations", "s": "Which situation is the best reason to use a simulation?", "o": ["Studying a volcanic eruption, where real experiments would be too dangerous", "Adding two small numbers", "Printing a document", "Sorting a short list"], "a": 0, "w": "Simulations are most useful when real-world events are impractical for experiments, for example too big, too small, too fast, too slow, too expensive, or too dangerous."}, {"t": "Undecidable problems", "s": "An undecidable problem is one for which…", "o": ["an algorithm exists but it takes too long", "no algorithm can always give a correct yes-or-no answer", "the answer is always no", "the data is too large to store"], "a": 1, "w": "For an undecidable problem, no algorithm can be built that is always correct for every instance. Some instances may still be solvable."}, {"t": "Efficiency", "s": "“Is there a path from A to B?” is an example of what kind of problem?", "o": ["an optimization problem", "an instance", "a decision problem", "a heuristic"], "a": 2, "w": "A decision problem has a yes/no answer. An optimization problem would ask for the best path, such as the shortest one."}, {"t": "Project", "s": "Which action uploads your commits to a shared GitHub repository so your partner can get them?", "o": ["pull", "commit", "delete", "push"], "a": 3, "w": "Commit saves a snapshot of your changes. Push uploads your commits. Pull downloads your partner’s changes."}, {"t": "Lists", "s": "A MakeCode list is `[10, 20, 30]`. Which expression gets the 20?", "o": ["list[0]", "list[2]", "list[20]", "list[1]"], "a": 3, "w": "MakeCode lists start at index 0, so the second element is list[1]. (On the AP exam, the same element is aList[2].)", "m": 1}];
+  var box=document.getElementById('quizbox'), picks={};
+  document.getElementById('qintro').textContent=Q.length+' questions in AP style. Pick an answer to see the reasoning; your best score saves.';
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function fmt(s){ return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>'); }
+  function applyPickUI(d, q, j){
+    d.querySelectorAll('.opt').forEach(function(o,k){
+      o.classList.remove('right','wrong');
+      if(k===q.a) o.classList.add('right');
+      else if(k===j) o.classList.add('wrong');
+    });
+    d.querySelector('.why').classList.add('show');
+    d.querySelectorAll('input').forEach(function(x){ x.disabled=true; });
+  }
+  function buildQuiz(clearSaved){
+    box.innerHTML='';
+    if(clearSaved){ state.quizPicks={}; save(state); }
+    picks={};
+    Object.keys(state.quizPicks).forEach(function(k){ picks[k]=state.quizPicks[k]; });
+    Q.forEach(function(q,i){
+      var d=document.createElement('div'); d.className='qz'+(q.m?' mono':'');
+      var h='<div class="stem">'+(i+1)+'. '+fmt(q.s)+'</div>';
+      if(q.c) h+='<pre class="ap">'+q.c.split('\n').map(apHl).join('\n')+'</pre>';
+      q.o.forEach(function(o,j){ h+='<label class="opt"><input type="radio" name="q'+i+'" value="'+j+'"><span><b>'+'ABCD'.charAt(j)+'.</b> '+fmt(o)+'</span></label>'; });
+      h+='<div class="why">'+fmt(q.w)+'</div>';
+      d.innerHTML=h;
+      d.querySelectorAll('input').forEach(function(r){
+        r.addEventListener('change',function(){
+          var j=parseInt(r.value,10);
+          picks[i]=j;
+          state.quizPicks[i]=j;
+          applyPickUI(d, q, j);
+          var curScore=0;
+          Q.forEach(function(qq,idx){ if(picks[idx]===qq.a) curScore++; });
+          if(state.best==null||curScore>state.best){ state.best=curScore; }
+          save(state);
+          updateProg();
+        });
+      });
+      if(picks[i]!==undefined){
+        var savedRadio=d.querySelector('input[value="'+picks[i]+'"]');
+        if(savedRadio){ savedRadio.checked=true; applyPickUI(d, q, picks[i]); }
+      }
+      box.appendChild(d);
+    });
+    document.getElementById('scorebox').style.display='none';
+  }
+  buildQuiz(false);
+  document.getElementById('grade').addEventListener('click',function(){
+    var n=0, byTopic={};
+    Q.forEach(function(q,i){ byTopic[q.t]=byTopic[q.t]||{n:0,c:0}; byTopic[q.t].n++; if(picks[i]===q.a){ n++; byTopic[q.t].c++; } });
+    var sb=document.getElementById('scorebox'), answered=Object.keys(picks).length;
+    var h='<b>'+n+' of '+Q.length+' correct</b>'+(answered<Q.length?' <span class="sub">('+(Q.length-answered)+' unanswered)</span>':'');
+    Object.keys(byTopic).forEach(function(t){ var b=byTopic[t]; h+='<div class="topicbar"><span>'+t+'</span><div class="bar"><i style="width:'+(100*b.c/b.n)+'%"></i></div><span style="width:40px">'+b.c+'/'+b.n+'</span></div>'; });
+    sb.innerHTML=h; sb.style.display='block';
+    if(state.best==null||n>state.best){ state.best=n; save(state); }
+    document.getElementById('pq').textContent=state.best+'/'+Q.length;
+  });
+  document.getElementById('requiz').addEventListener('click',function(){ buildQuiz(true); });
+  updateProg();
+
+  // ---------- Canvas progress report ----------
+  var stuFirst=document.getElementById('stuFirst');
+  var stuLast=document.getElementById('stuLast');
+  var repOut=document.getElementById('repOut');
+  var repMsg=document.getElementById('repMsg');
+  var copyRep=document.getElementById('copyRep');
+
+  stuFirst.value=state.student.first||'';
+  stuLast.value=state.student.lastInitial||'';
+
+  function saveStudent(){
+    state.student.first=stuFirst.value.trim();
+    state.student.lastInitial=stuLast.value.replace(/[^a-zA-Z]/g,'').slice(0,1).toUpperCase();
+    stuLast.value=state.student.lastInitial;
+    save(state);
+  }
+  stuFirst.addEventListener('input',saveStudent);
+  stuLast.addEventListener('input',saveStudent);
+
+  function showRepMsg(ok, text){
+    repMsg.style.display='block';
+    repMsg.className='verdict '+(ok?'ok':'bad');
+    repMsg.textContent=text;
+  }
+
+  document.getElementById('genRep').addEventListener('click',function(){
+    saveStudent();
+    var first=state.student.first, lastI=state.student.lastInitial;
+    if(!first||!lastI){
+      showRepMsg(false,'Please enter both your first name and the initial of your last name.');
+      repOut.value='';
+      copyRep.disabled=true;
+      return;
+    }
+
+    var tTotal=tracers.length, tSolved=0, tGuided=0, tTopics={};
+    tracers.forEach(function(t){
+      var tp=t.dataset.topic||'Other';
+      tTopics[tp]=tTopics[tp]||{s:0,n:0};
+      tTopics[tp].n++;
+      if(state.solved[t.dataset.id]){ tSolved++; tTopics[tp].s++; }
+      else if(state.revealed[t.dataset.id]){ tGuided++; }
+    });
+
+    var pDone=0;
+    preqs.forEach(function(c){ if(c.checked) pDone++; });
+
+    var qAnswered=Object.keys(picks).length, qCorrect=0, qTopics={};
+    Q.forEach(function(q,i){
+      qTopics[q.t]=qTopics[q.t]||{c:0,n:0};
+      qTopics[q.t].n++;
+      if(picks[i]===q.a){ qCorrect++; qTopics[q.t].c++; }
+    });
+
+    var lines=[
+      '=== AP CSP Unit 5 Progress Report ===',
+      'Student: ' + first + ' ' + lastI + '.',
+      'Date: ' + new Date().toLocaleString(),
+      '',
+      'TRACERS SOLVED: ' + tSolved + ' / ' + tTotal + ' (' + Math.round(100*tSolved/tTotal) + '%)' + (tGuided ? '  [Guided/Revealed: ' + tGuided + ']' : ''),
+      Object.keys(tTopics).map(function(tp){
+        return '  - ' + tp + ': ' + tTopics[tp].s + '/' + tTopics[tp].n;
+      }).join('\n'),
+      '',
+      'PROJECT CHECKLIST: ' + pDone + ' / ' + preqs.length + ' requirements met',
+      '',
+      'UNIT QUIZ:',
+      '  - Current attempt: ' + qCorrect + ' / ' + Q.length + ' (' + qAnswered + ' answered)',
+      '  - Best score: ' + (state.best==null ? 'Not started' : state.best + ' / ' + Q.length + ' (' + Math.round(100*state.best/Q.length) + '%)'),
+      Object.keys(qTopics).map(function(tp){
+        return '  - ' + tp + ': ' + qTopics[tp].c + '/' + qTopics[tp].n;
+      }).join('\n')
+    ];
+
+    repOut.value=lines.join('\n');
+    copyRep.disabled=false;
+    showRepMsg(true,'Report ready. Click "Copy for Canvas" and paste it into your Canvas text entry box.');
+  });
+
+  copyRep.addEventListener('click',function(){
+    if(!repOut.value) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(repOut.value).then(function(){
+        showRepMsg(true,'Copied to clipboard! Paste it directly into Canvas.');
+      }).catch(function(){
+        repOut.select(); document.execCommand('copy');
+        showRepMsg(true,'Copied to clipboard! Paste it directly into Canvas.');
+      });
+    } else {
+      repOut.select(); document.execCommand('copy');
+      showRepMsg(true,'Copied to clipboard! Paste it directly into Canvas.');
+    }
+  });
+
+  // ---------- nav ----------
+  var links=document.querySelectorAll('#nav a'), secs=document.querySelectorAll('main>section');
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ links.forEach(function(l){ l.classList.toggle('on', l.getAttribute('href')==='#'+e.target.id); }); } }); },{rootMargin:'-20% 0px -70% 0px'});
+    secs.forEach(function(s){ io.observe(s); });
+  }
+  if(location.hash){ var el=document.getElementById(location.hash.slice(1)); if(el) el.scrollIntoView(); }
+})();
+
+</script>
+</body>
+</html>
