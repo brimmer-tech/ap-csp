@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Algorithm Lab</title>
+<meta name="claude:search" content="An interactive AP Computer Science Principles lab with three rooms: an efficiency race between linear and binary search plus a road-trip route explosion, a rumor-spreading simulation with random trials and coin flips, and a Will It Halt? room on decidable and undecidable problems. Students predict, run experiments, and answer AP-style practice questions, then copy their results. Blue and magenta science-poster look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Mono:wght@500&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, clear lab notebook for high schoolers new to these ideas
+   IDEA: a science-fair poster with three experiment stations you actually run
+   PICTURE: each room opens on its working experiment: race lanes, rumor grid, halting tracer
+   COLOUR and TYPE: oxford blue band, white panels, magenta for results; Red Hat Display + Text
+   LAYOUT: title band with room tabs; each room stacks experiment, key ideas, quiz */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f8,#070f26);--panel:light-dark(#fff,#0f1c42);--ink:light-dark(#0b1f4b,#e8ecf8);--soft:light-dark(#4a5a80,#a9b4d4);--line:light-dark(#d6dcec,#24325e);--chip:light-dark(#e3e8f5,#1b2a5c);--mag:#e0115f;--blue:light-dark(#2459e0,#6f98ff);--good:light-dark(#0b7a4b,#4fd69a);--bad:light-dark(#c2122b,#ff8394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0 0 .45em;text-wrap:balance}
+h3{font-size:22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,28px);margin-top:20px}
+.btn{font:700 16px "Red Hat Text",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn.p{background:var(--mag);border-color:var(--mag);color:#fff}.btn:disabled{opacity:.4;cursor:not-allowed}
+:is(button,a,input,select,textarea):focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+select,input[type=text],textarea{font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:6px 10px}
+input[type=range]{accent-color:#e0115f;width:100%;min-height:44px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ax text{fill:var(--soft);font:12px "Red Hat Text",sans-serif}.ax .gl{stroke:var(--line)}.ax .bl{stroke:var(--soft)}
+.note{color:var(--soft);font-size:15px;margin:.6em 0 0}.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+pre,code{font-family:"Red Hat Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#0b1f4b;color:#fff;padding:clamp(28px,4vw,52px) 0 0}
+.top h1{font-size:clamp(36px,5.5vw,56px);font-weight:900;margin:0}
+.top .sub{color:#c6d0ee;max-width:62ch;margin:.5em 0 1.4em;font-size:17px}
+.top .crs{color:#ff7aa8;font-weight:700;margin:0 0 .4em}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:none;color:#dfe5f7;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px 12px 0 0;min-height:44px}
+.tabs a small{display:block;font-weight:500;color:#9fb0dc;font-size:13px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}.tabs a[aria-current=page] small{color:var(--mag)}
+.room{padding:clamp(24px,3vw,40px) 0 60px}.room>.wrap>header h2{font-size:clamp(30px,4vw,42px)}
+.room>.wrap>header p{max-width:70ch;margin:0;font-size:17px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0 20px}
+.keys ul{margin:0;padding-left:1.2em}.keys li{margin:.35em 0}.keys b{color:var(--mag)}
+</style>
+<header class="top"><div class="wrap">
+  <p class="crs">AP Computer Science Principles · Big Idea 3 · Topics 3.16 to 3.18</p>
+  <h1>The Algorithm Lab</h1>
+  <p class="sub">Three experiment rooms: how fast algorithms really are, how simulations model the world, and the problems no algorithm can ever solve.</p>
+  <nav class="tabs" aria-label="Rooms">
+    <a href="#efficiency" data-r="efficiency">Efficiency Race<small>Room 1</small></a>
+    <a href="#simulations" data-r="simulations">Simulation Sandbox<small>Room 2</small></a>
+    <a href="#halting" data-r="halting">Will It Halt?<small>Room 3</small></a>
+    <a href="#results" data-r="results">My Results<small>Send to Mr. Ware</small></a>
+  </nav>
+</div></header>
+
+<style>
+.lane{margin-top:16px}.lh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;font-weight:700;margin-bottom:6px}
+.lh .ct{margin-left:auto;font:700 20px "Red Hat Display",sans-serif}.lin .ct{color:var(--blue)}.bin .ct{color:var(--mag)}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;align-self:center}.lin .sw{background:var(--blue)}.bin .sw{background:var(--mag)}
+.cells{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:3px}
+.cells i{display:grid;place-items:center;font:500 12px "Red Hat Mono",monospace;font-style:normal;aspect-ratio:1.3;border-radius:4px;background:var(--chip);color:var(--soft);transition:background .15s,opacity .2s}
+.cells.tiny{gap:2px}.cells.tiny i{aspect-ratio:auto;height:7px;border-radius:2px}
+.lin i.c{background:var(--blue);color:#fff}.bin i.c{background:var(--mag);color:#fff}
+.cells i.x{opacity:.15}.cells i.f{background:var(--good);color:#fff;opacity:1}
+.msg{font-weight:700;margin:14px 0 0;min-height:1.6em}
+.lbl{font-weight:700;display:flex;gap:8px;align-items:center}
+.tgt{font:900 24px "Red Hat Display",sans-serif;color:var(--mag)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}th{font-weight:700;color:var(--soft)}td.m{color:var(--mag);font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--soft);margin-top:8px}
+.leg span::before{content:"";display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.c1 .ln{fill:none;stroke-width:3}.c1 .mk{stroke:var(--soft);stroke-dasharray:4 4}
+</style>
+<section class="room" id="r-efficiency" hidden><div class="wrap">
+  <header><h2>Room 1 · The Efficiency Race</h2>
+  <p>Two algorithms search the same <strong>sorted</strong> list for the same number. Both always find it. The question is how many checks each one needs, and what happens as the list gets bigger.</p></header>
+
+  <div class="panel">
+    <h3>Search race</h3>
+    <div class="row">
+      <label class="lbl" for="sz">List size
+        <select id="sz"><option>16</option><option>32</option><option selected>64</option><option>128</option><option>256</option><option>512</option><option>1024</option></select></label>
+      <span class="lbl">Looking for <span class="tgt" id="tg">0</span></span>
+      <button class="btn p" id="go">Start race</button>
+      <button class="btn" id="newt">New target</button>
+    </div>
+    <div class="lane lin"><div class="lh"><span class="sw"></span>Linear search: checks every item in order<span class="ct" id="lc">0 checks</span></div><div class="cells" id="lcells"></div></div>
+    <div class="lane bin"><div class="lh"><span class="sw"></span>Binary search: checks the middle, throws away half<span class="ct" id="bc">0 checks</span></div><div class="cells" id="bcells"></div></div>
+    <p class="msg" id="rmsg">Press Start race. Faded squares are the half binary search no longer needs to look at.</p>
+  </div>
+
+  <div class="g2">
+    <div class="panel">
+      <h3>Worst-case checks as the list grows</h3>
+      <div class="fig c1" style="min-height:280px"><svg id="c1" role="img" aria-label="Line chart: linear search checks grow in a straight line with list size; binary search checks stay nearly flat"></svg></div>
+      <div class="leg"><span style="--c:var(--blue)">Linear search</span><span style="--c:var(--mag)">Binary search</span><span style="--c:var(--soft)">Your list size</span></div>
+      <p class="note" id="c1note"></p>
+    </div>
+    <div class="panel">
+      <h3>Now imagine really big lists</h3>
+      <table><thead><tr><th>Items in the list</th><th>Linear (worst)</th><th>Binary (worst)</th></tr></thead>
+      <tbody><tr><td>10</td><td>10</td><td class="m">4</td></tr><tr><td>100</td><td>100</td><td class="m">7</td></tr><tr><td>1,000</td><td>1,000</td><td class="m">10</td></tr><tr><td>1,000,000</td><td>1,000,000</td><td class="m">20</td></tr><tr><td>1,000,000,000</td><td>1,000,000,000</td><td class="m">30</td></tr></tbody></table>
+      <p class="note">Each time the list doubles, linear search needs twice as many checks. Binary search needs just <strong>one more</strong>. The catch: binary search only works if the list is sorted.</p>
+    </div>
+  </div>
+</div>
+
+<style>
+.tg2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.tg2{grid-template-columns:minmax(0,1fr)}}
+.map{min-height:340px;border-radius:12px;background:var(--chip)}
+.map .city{fill:var(--panel);stroke:var(--ink);stroke-width:2.5}.map .home{fill:var(--ink)}
+.map .best{fill:none;stroke:var(--mag);stroke-width:5;stroke-linejoin:round;opacity:.85}
+.map .nn{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-dasharray:7 5;stroke-linejoin:round}
+.map text{fill:var(--ink);font:700 13px "Red Hat Text",sans-serif}
+.big{font:900 clamp(26px,3.4vw,40px)/1.05 "Red Hat Display",sans-serif;color:var(--mag);overflow-wrap:anywhere;margin:.1em 0}
+.out{background:var(--chip);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px;min-height:3em}
+.out p{margin:.2em 0}
+</style>
+<div class="wrap">
+  <div class="panel">
+    <h3>Reasonable vs. unreasonable time: the road trip problem</h3>
+    <p style="margin-top:0">Find the shortest trip that visits every city once and returns to Start. The only way to be <em>sure</em> you have the best route is to check every possible route. Drag the slider and watch the number of routes explode.</p>
+    <div class="tg2">
+      <div class="fig map" id="mapbox"><svg id="tmap" role="img" aria-label="Map of cities with routes drawn between them"></svg></div>
+      <div>
+        <label for="tn" class="lbl">Cities: <span id="tnv" class="tgt">6</span></label>
+        <input type="range" id="tn" min="4" max="20" value="6">
+        <div>Possible routes to check</div>
+        <div class="big" id="rc">60</div>
+        <div id="rt" class="note" style="margin:0"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn p" id="bf">Check every route</button>
+          <button class="btn" id="nnb">Try a heuristic</button>
+          <button class="btn" id="nc">New cities</button>
+        </div>
+        <div class="out" id="tres"><p>The magenta route will be the best possible. The dashed blue route uses a shortcut rule: “always drive to the closest city you haven’t visited.”</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel keys">
+    <h3>Key ideas</h3>
+    <ul>
+      <li><b>Efficiency</b> is an estimate of how many steps (or how much memory) an algorithm uses as the input gets bigger. We can estimate it by counting steps.</li>
+      <li>Two algorithms can both be correct and still have very different efficiencies, like linear and binary search.</li>
+      <li>Algorithms whose steps grow like n, n², or n³ (polynomial) run in <b>reasonable time</b>. Algorithms whose steps grow like 2ⁿ or n! (exponential or factorial) run in <b>unreasonable time</b>.</li>
+      <li>A <b>heuristic</b> is an approach that finds a good-enough answer when finding the exact best answer would take unreasonable time.</li>
+    </ul>
+  </div>
+  <div class="panel quiz" data-q="eff"></div>
+</div></section>
+
+<style>
+.sg{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.sg{grid-template-columns:minmax(0,1fr)}}
+.grid{width:100%;height:auto;display:block;border-radius:12px;background:var(--chip)}
+.grid circle{fill:light-dark(#c3cce4,#33447a);transition:fill .2s}.grid circle.h{fill:var(--mag)}.grid circle.s{stroke:var(--ink);stroke-width:1.3}
+.stat{display:flex;gap:20px;flex-wrap:wrap;margin:10px 0 0}.stat div{font-size:14px;color:var(--soft)}.stat b{display:block;font:900 28px/1.1 "Red Hat Display",sans-serif;color:var(--ink)}
+.stat .hl b{color:var(--mag)}
+.tg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.tg input{width:22px;height:22px;flex:none;accent-color:#e0115f;margin-top:1px}
+.c2 .cur{fill:none;stroke:var(--mag);stroke-width:3}.c2 .old{fill:none;stroke:var(--soft);stroke-width:1.5;opacity:.45}
+.c3 circle{fill:var(--mag)}.c3 .nv{fill:var(--soft)}
+.cc .ln{fill:none;stroke:var(--blue);stroke-width:2.5}.cc .half{stroke:var(--mag);stroke-dasharray:6 4}
+.meter{height:22px;border-radius:11px;background:var(--chip);overflow:hidden;display:flex;margin-top:10px}
+.meter i{background:var(--blue);display:block;transition:width .3s}
+textarea{width:100%;min-height:110px;resize:vertical}
+</style>
+<section class="room" id="r-simulations" hidden><div class="wrap">
+  <header><h2>Room 2 · The Simulation Sandbox</h2>
+  <p>A simulation is a simplified model of something in the real world. Here, one student starts a rumor in a school of 336 students. You decide what the model includes, run it, and see how randomness changes the result every time.</p></header>
+
+  <div class="panel">
+    <div class="sg">
+      <div>
+        <svg class="grid" id="grid" viewBox="0 0 240 140" role="img" aria-label="Grid of 336 students; magenta dots have heard the rumor"></svg>
+        <div class="stat"><div class="hl"><b id="sd">Day 0</b><span id="sdn">Monday</span></div><div><b id="sp">0%</b>have heard it</div></div>
+      </div>
+      <div>
+        <h3>What should the model include?</h3>
+        <label for="pc" class="lbl">Chance a student passes it on: <span id="pcv" class="tgt">40%</span></label>
+        <input type="range" id="pc" min="5" max="100" step="5" value="40">
+        <label class="tg"><input type="checkbox" id="any"><span>Students talk to <strong>anyone</strong> in the school (off: only people sitting near them)</span></label>
+        <label class="tg"><input type="checkbox" id="wk"><span>No school on weekends: nobody spreads rumors Saturday or Sunday</span></label>
+        <label class="tg"><input type="checkbox" id="skp"><span>1 in 4 students hear it but <strong>won’t pass it on</strong> (dots with a ring)</span></label>
+        <div class="row" style="margin-top:8px"><button class="btn p" id="srun">Run simulation</button><button class="btn" id="s50">Run 50 trials</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="panel">
+      <h3>Percent who heard, day by day</h3>
+      <div class="fig c2" style="min-height:240px"><svg id="c2" role="img" aria-label="Line chart of percent of students who heard the rumor each day"></svg></div>
+      <p class="note">Magenta is your latest run. Gray lines are earlier runs. Same settings, different results: that is randomness at work.</p>
+    </div>
+    <div class="panel">
+      <h3>50 trials: days until 90% heard</h3>
+      <div class="fig c3" style="min-height:200px"><svg id="c3" role="img" aria-label="Dot plot of how many days each of 50 trials took"></svg></div>
+      <p class="note" id="s50txt">Press Run 50 trials. Each dot is one complete run of the simulation with your settings.</p>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="panel">
+      <h3>Flip a coin, the simulated way</h3>
+      <p style="margin-top:0">Each flip uses <code>RANDOM(1, 2)</code>: 1 is heads. Compare a few flips to thousands.</p>
+      <div class="row"><button class="btn" data-f="10">Flip 10</button><button class="btn" data-f="100">Flip 100</button><button class="btn" data-f="1000">Flip 1,000</button><button class="btn p" data-f="10000">Flip 10,000</button></div>
+      <div class="meter"><i id="cm" style="width:50%"></i></div>
+      <p class="msg" id="cres">No flips yet.</p>
+      <div class="fig cc" style="min-height:200px"><svg id="cc" role="img" aria-label="Running percent of heads as flips add up"></svg></div>
+      <p class="note">The more trials you run, the closer the results settle toward 50%. One small run can be way off.</p>
+    </div>
+    <div class="panel">
+      <h3>What did the model leave out?</h3>
+      <p style="margin-top:0">Every simulation simplifies. Pick at least one thing this rumor model ignores, and explain how including it could change the results.</p>
+      <ul class="note" style="margin:0 0 10px;padding-left:1.2em"><li>Group chats and social media</li><li>Best friends who talk more than strangers</li><li>Students who are absent</li><li>Rumors changing as they spread</li></ul>
+      <label for="refl" class="lbl">My answer</label>
+      <textarea id="refl" placeholder="This model leaves out… Including it would…"></textarea>
+    </div>
+  </div>
+
+  <div class="panel keys">
+    <h3>Key ideas</h3>
+    <ul>
+      <li>A <b>simulation</b> is an abstraction of a more complex real thing. It removes details so the model can actually be built and run.</li>
+      <li>Simulations let us test ideas when the real experiment would be too expensive, too slow, or too dangerous.</li>
+      <li>What the designer includes or leaves out can create <b>bias</b>, so a simulation’s results are only as good as its model.</li>
+      <li><b>Random number generators</b> such as <code>RANDOM(a, b)</code> model real-world variability. Running many trials shows the range of likely outcomes.</li>
+    </ul>
+  </div>
+  <div class="panel quiz" data-q="sim"></div>
+</div></section>
+
+<style>
+.hg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.hg{grid-template-columns:minmax(0,1fr)}}
+.code{background:#0b1f4b;color:#e8ecf8;border-radius:12px;padding:18px 20px;font-size:16px;line-height:1.5;margin:10px 0;overflow-x:auto;min-height:150px}
+.pred.sel{background:var(--ink);color:var(--panel)}
+.verd{border-radius:12px;padding:12px 14px;margin-top:12px;font-weight:500}.verd.ok{background:light-dark(#e2f5ec,#10392a)}.verd.no{background:light-dark(#fde6ea,#43142028)}
+.verd b{display:block}
+.tv{font:900 clamp(28px,4vw,40px)/1.1 "Red Hat Display",sans-serif;color:var(--mag);overflow-wrap:anywhere}
+.tlog{font:500 14px "Red Hat Mono",monospace;color:var(--soft);overflow-wrap:anywhere;min-height:3em}
+.hs svg{width:100%;max-width:560px;display:block;margin:0 auto}
+.hs .mbox{fill:var(--chip);stroke:var(--ink);stroke-width:2.5}.hs .card{fill:var(--panel);stroke:var(--mag);stroke-width:2.5}
+.hs text{fill:var(--ink);font:700 13px "Red Hat Text",sans-serif}.hs .t{font:900 16px "Red Hat Display",sans-serif}
+.hs .lamp{fill:var(--panel);stroke:var(--ink);stroke-width:2}.hs .on{fill:#ffb400}.hs .xx{stroke:var(--bad);stroke-width:4;stroke-linecap:round}
+.hs .ar{stroke:var(--ink);stroke-width:2.5;fill:none;marker-end:url(#ah)}.hs .dim{opacity:.35}
+.hs p{max-width:66ch;margin:12px auto 0;font-size:17px;min-height:5.2em}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:10px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--mag)}
+.sortl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
+.sc{border:2px solid var(--line);border-radius:12px;padding:12px 14px}.sc p{margin:0 0 10px;font-weight:700}
+.sc .row{gap:8px}.sc .btn{font-size:15px;padding:0 14px}.sc.ok{border-color:var(--good)}.sc.no{border-color:var(--bad)}
+.sc .why{font-weight:400;font-size:14px;margin:10px 0 0;color:var(--soft)}
+</style>
+<section class="room" id="r-halting" hidden><div class="wrap">
+  <header><h2>Room 3 · Will It Halt?</h2>
+  <p>A <strong>decision problem</strong> has a yes-or-no answer. “Will this program ever stop?” sounds like an easy one. Predict each program, then run it, and find out why no algorithm can answer this question for every program.</p></header>
+
+  <div class="panel">
+    <div class="hg">
+      <div>
+        <div class="row"><h3 id="pnum" style="margin:0">Program 1 of 6</h3></div>
+        <pre class="code" id="pcode"></pre>
+        <div class="row"><span class="lbl">Your prediction:</span><button class="btn pred" data-v="halt">It halts</button><button class="btn pred" data-v="loop">It runs forever</button></div>
+        <div id="pverd"></div>
+        <div class="row" style="margin-top:14px"><button class="btn" id="pprev">Back</button><button class="btn" id="pnext">Next program</button></div>
+      </div>
+      <div>
+        <h3>Run it and watch</h3>
+        <div class="tv" id="tvar">x = 1</div>
+        <div class="note" id="tsteps" style="margin:4px 0 8px">0 loop passes</div>
+        <div class="tlog" id="tlog"></div>
+        <button class="btn p" id="trun" style="margin-top:10px">Run</button>
+        <p class="msg" id="tmsg">The computer will try up to 1,000 passes through the loop.</p>
+        <div id="collatz" hidden class="out">
+          <p><strong>The big question:</strong> does this loop halt for <em>every</em> starting number? Nobody knows. Computers have checked every number past a billion billion and all of them reach 1, but no one has proven it always happens. (Careful: “unsolved” is not the same as “proven undecidable.”) Try your own starting number:</p>
+          <div class="row" style="margin-top:8px"><input type="text" id="cn" inputmode="numeric" value="97" aria-label="Starting number" style="width:9em"><button class="btn" id="cgo">Try it</button></div>
+          <p id="cout" style="margin-top:8px"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel hs">
+    <h3>Why no algorithm can solve the Halting Problem</h3>
+    <div id="hsv"></div>
+    <p id="htx"></p>
+    <div class="dots" id="hdots"></div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="hb">Back</button><button class="btn p" id="hn">Next</button></div>
+  </div>
+
+  <div class="panel">
+    <h3>Decidable or undecidable?</h3>
+    <p style="margin-top:0">A problem is <strong>decidable</strong> if some algorithm always gives the correct yes-or-no answer for every input. Sort each problem. <span id="sscore" class="note"></span></p>
+    <div class="sortl" id="sortl"></div>
+  </div>
+
+  <div class="panel keys">
+    <h3>Key ideas</h3>
+    <ul>
+      <li>A <b>decision problem</b> has a yes-or-no answer. An <b>optimization problem</b> asks for the best answer, like the shortest road trip in Room 1.</li>
+      <li>A <b>decidable problem</b> is one where an algorithm can be written that gives a correct yes-or-no answer for all inputs.</li>
+      <li>An <b>undecidable problem</b> is one where no algorithm can always give a correct yes-or-no answer. The Halting Problem is the famous example.</li>
+      <li>Some cases of an undecidable problem can still be answered (you solved several above). What can’t exist is one algorithm that works for <em>every</em> case.</li>
+      <li>Decidable does not mean fast: checking every road trip always gives an answer, just in unreasonable time.</li>
+    </ul>
+  </div>
+  <div class="panel quiz" data-q="halt"></div>
+</div></section>
+
+<style>
+.quiz .qq{border-top:1px solid var(--line);padding:16px 0}.quiz .qt{margin:0 0 10px;font-weight:700;font-size:17px}
+.opts{display:grid;gap:8px}.opt{text-align:left;font:16px "Red Hat Text",sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+.opt:hover{border-color:var(--soft)}.opt.ok{border-color:var(--good);background:light-dark(#e2f5ec,#10392a)}.opt.no{border-color:var(--bad);background:light-dark(#fde6ea,#3d1420)}
+.ex{margin:10px 0 0;font-size:15px}.ex b{color:var(--mag)}.qs{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 0;font-weight:700}
+.res td,.res th{text-align:left}.res td:last-child{text-align:right;font-weight:700;color:var(--mag);white-space:nowrap}
+#rtxt{min-height:200px;font:14px/1.5 "Red Hat Mono",monospace;margin-top:12px}
+</style>
+<section class="room" id="r-results" hidden><div class="wrap">
+  <header><h2>My Results</h2>
+  <p>Your scores from all three rooms. Type your name, copy your results, and paste them into an email to Mr. Ware at <strong>dware@brimmer.org</strong> (or into the Canvas assignment).</p></header>
+  <div class="panel">
+    <label for="nm" class="lbl">Your name</label>
+    <input type="text" id="nm" autocomplete="name" style="width:min(100%,360px);margin-top:6px">
+    <table class="res" style="margin-top:16px"><tbody id="rbody"></tbody></table>
+    <div class="row" style="margin-top:16px"><button class="btn p" id="rcopy">Copy my results</button><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="mailto:dware@brimmer.org?subject=Algorithm%20Lab%20results">Open email</a></div>
+    <p class="msg" id="rmsg2"></p>
+    <textarea id="rtxt" readonly aria-label="Results text to copy"></textarea>
+  </div>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=n=>Number(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let store={};try{store=JSON.parse(localStorage.getItem('alglab')||'{}')||{}}catch(e){store={}}
+const save=()=>{try{localStorage.setItem('alglab',JSON.stringify(store))}catch(e){}};
+
+function axes(W,H,m,X,Y,xt,yt,small){let s='';
+  for(const v of yt)s+=`<line class="gl" x1="${m.l}" x2="${W-m.r}" y1="${Y(v[0])}" y2="${Y(v[0])}"/><text x="${m.l-6}" y="${Y(v[0])+4}" text-anchor="end">${v[1]}</text>`;
+  for(const v of (small?[xt[0],xt[xt.length-1]]:xt))s+=`<text x="${X(v[0])}" y="${H-m.b+18}" text-anchor="middle">${v[1]}</text>`;
+  return `<g class="ax">${s}<line class="bl" x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}"/></g>`}
+
+/* ---------- Room 1: search race ---------- */
+const sz=$('#sz'),lcells=$('#lcells'),bcells=$('#bcells'),c1=$('#c1');
+let N=64,vals=[],target=1,raceT=null;
+const binWorst=n=>Math.floor(Math.log2(n))+1;
+function stopRace(){clearInterval(raceT);raceT=null;$('#go').textContent='Start race'}
+function setupRace(newList){stopRace();N=+sz.value;vals=Array.from({length:N},(_,i)=>2*i+1);
+  target=vals[Math.floor(Math.random()*N)];$('#tg').textContent=target;
+  const cols=N<=32?16:N<=128?32:64;
+  for(const c of [lcells,bcells]){c.style.setProperty('--c',cols);c.classList.toggle('tiny',N>32);
+    c.innerHTML=vals.map(v=>`<i>${N<=32?v:''}</i>`).join('')}
+  $('#lc').textContent='0 checks';$('#bc').textContent='0 checks';
+  $('#rmsg').textContent=`The list holds the odd numbers 1 to ${2*N-1}, in order. Press Start race.`;drawC1()}
+function race(){if(raceT){stopRace();return}
+  const L=lcells.children,B=bcells.children;for(const e of [...L,...B])e.className='';
+  let li=0,lc=0,ld=false,lo=0,hi=N-1,bc=0,bd=false;const d=Math.max(6,Math.min(260,4200/N));
+  $('#go').textContent='Stop';
+  raceT=setInterval(()=>{
+    if(!ld){lc++;if(vals[li]===target){L[li].className='f';ld=true}else{L[li].className='c';li++}$('#lc').textContent=fmt(lc)+(lc===1?' check':' checks')}
+    if(!bd){const m=(lo+hi)>>1;bc++;
+      if(vals[m]===target){B[m].className='f';bd=true}
+      else if(vals[m]<target){B[m].className='c';for(let k=lo;k<=m;k++)B[k].classList.add('x');lo=m+1}
+      else{B[m].className='c';for(let k=m;k<=hi;k++)B[k].classList.add('x');hi=m-1}
+      $('#bc').textContent=bc+(bc===1?' check':' checks')}
+    if(ld&&bd){stopRace();$('#rmsg').textContent=`Found ${target}! Linear search took ${fmt(lc)} checks; binary search took ${bc}.`+(lc>bc?` Binary was about ${(lc/bc).toFixed(1)} times faster this time.`:` This time linear got lucky because ${target} was near the start.`)}
+  },d)}
+function drawC1(){const W=c1.clientWidth,H=c1.clientHeight;if(!W)return;const small=W<520;
+  const m={l:small?36:46,r:20,t:14,b:30},X=n=>m.l+(n/1024)*(W-m.l-m.r),Y=s=>H-m.b-(s/1024)*(H-m.t-m.b);
+  const tk=[[0,'0'],[256,'256'],[512,'512'],[768,'768'],[1024,'1,024']];
+  let bin='';for(let n=1;n<=1024;n+=(n<32?1:8))bin+=(bin?'L':'M')+X(n).toFixed(1)+','+Y(binWorst(n)).toFixed(1);
+  c1.innerHTML=axes(W,H,m,X,Y,tk,tk,small)+
+   `<line class="mk" x1="${X(N)}" x2="${X(N)}" y1="${m.t}" y2="${H-m.b}"/>`+
+   `<path class="ln" style="stroke:var(--blue)" d="M${X(1)},${Y(1)}L${X(1024)},${Y(1024)}"/><path class="ln" style="stroke:var(--mag)" d="${bin}"/>`+
+   `<circle cx="${X(N)}" cy="${Y(N)}" r="6" fill="var(--blue)"/><circle cx="${X(N)}" cy="${Y(binWorst(N))}" r="6" fill="var(--mag)"/>`;
+  $('#c1note').textContent=`Horizontal: items in the list. Vertical: checks needed in the worst case. At ${fmt(N)} items, linear needs up to ${fmt(N)} checks and binary needs at most ${binWorst(N)}.`}
+sz.addEventListener('change',()=>setupRace());$('#newt').addEventListener('click',()=>setupRace());$('#go').addEventListener('click',race);
+
+/* ---------- Room 1: road trip ---------- */
+const tmap=$('#tmap'),tn=$('#tn');let cities=[],best=null,nn=null,bestInfo='',nnInfo='';
+const rnd=()=>[.07+Math.random()*.86,.1+Math.random()*.8];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*.7);
+const tourLen=t=>{let s=0;for(let i=0;i<t.length;i++)s+=dist(cities[t[i]],cities[t[(i+1)%t.length]]);return s};
+const miles=l=>fmt(Math.round(l*1000));
+function routes(n){let f=1n;for(let i=2n;i<BigInt(n);i++)f*=i;return f/2n}
+function human(s){if(s<1)return 'less than a second';for(const[n,v]of[['year',31557600],['day',86400],['hour',3600],['minute',60],['second',1]])if(s>=v){const k=s/v;return (k>=100?fmt(Math.round(k)):k.toFixed(k<10?1:0))+' '+n+(k>=1.05?'s':'')}}
+function tspInfo(){const n=cities.length,r=routes(n);$('#tnv').textContent=n;$('#rc').textContent=r.toLocaleString('en-US');
+  $('#rt').textContent=`A computer checking a million routes every second would need ${human(Number(r)/1e6)} to check them all.`;
+  const bf=$('#bf');bf.disabled=n>10;bf.textContent=n>10?'Too many routes to check':'Check every route';showTres()}
+function showTres(){let h='';if(nnInfo)h+=`<p>${nnInfo}</p>`;if(bestInfo)h+=`<p>${bestInfo}</p>`;
+  if(nn&&best){const p=(tourLen(nn)/tourLen(best)-1)*100;h+=`<p><strong>${p<.5?'The heuristic found the best route this time!':`The heuristic route is ${p.toFixed(0)}% longer than the best, but it took almost no time.`}</strong></p>`}
+  if(!h)h=cities.length>10?'<p>With this many cities, checking every route takes unreasonable time. Try the heuristic instead: it gives a good-enough answer right away.</p>':'<p>The magenta route will be the best possible. The dashed blue route uses a shortcut rule: “always drive to the closest city you haven’t visited.”</p>';
+  $('#tres').innerHTML=h}
+function clearRoutes(){best=nn=null;bestInfo=nnInfo=''}
+function setCities(){const n=+tn.value;while(cities.length<n)cities.push(rnd());cities.length=n;clearRoutes();tspInfo();drawMap()}
+function brute(){const n=cities.length;if(n>10)return;const t0=performance.now();const a=[...Array(n-1)].map((_,i)=>i+1),c=new Array(a.length).fill(0);
+  let bl=Infinity,bt=null;const ev=()=>{const t=[0,...a],l=tourLen(t);if(l<bl){bl=l;bt=t}};ev();let i=0;
+  while(i<a.length){if(c[i]<i){const j=i%2?c[i]:0;[a[j],a[i]]=[a[i],a[j]];ev();c[i]++;i=0}else{c[i]=0;i++}}
+  best=bt;bestInfo=`<span style="color:var(--mag);font-weight:700">Best route: ${miles(bl)} miles.</span> Checked all ${routes(n).toLocaleString('en-US')} routes in ${((performance.now()-t0)/1000).toFixed(2)} seconds.`;showTres();drawMap()}
+function nearest(){const n=cities.length,used=new Set([0]),t=[0];
+  while(t.length<n){const p=cities[t[t.length-1]];let bi=-1,bd=Infinity;for(let i=0;i<n;i++)if(!used.has(i)){const d=dist(p,cities[i]);if(d<bd){bd=d;bi=i}}t.push(bi);used.add(bi)}
+  nn=t;nnInfo=`<span style="color:var(--blue);font-weight:700">Heuristic route: ${miles(tourLen(t))} miles.</span> Checked only ${n-1} choices, one per stop.`;showTres();drawMap()}
+function drawMap(){const W=tmap.clientWidth,H=tmap.clientHeight;if(!W)return;const P=c=>[c[0]*W,c[1]*H];
+  const path=t=>'M'+t.map(i=>P(cities[i]).map(v=>v.toFixed(1)).join(',')).join('L')+'Z';let s='';
+  if(best)s+=`<path class="best" d="${path(best)}"/>`;if(nn)s+=`<path class="nn" d="${path(nn)}"/>`;
+  cities.forEach((c,i)=>{const[x,y]=P(c);s+=i?`<circle class="city" cx="${x}" cy="${y}" r="8"/>`:`<rect class="home" x="${x-10}" y="${y-10}" width="20" height="20" rx="4"/><text x="${x}" y="${y<28?y+28:y-16}" text-anchor="middle">Start</text>`});
+  tmap.innerHTML=s}
+tn.addEventListener('input',setCities);$('#bf').addEventListener('click',brute);$('#nnb').addEventListener('click',nearest);
+$('#nc').addEventListener('click',()=>{cities=[];setCities()});
+
+/* ---------- Room 2: rumor simulation ---------- */
+const COLS=24,ROWS=14,P=COLS*ROWS,DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const gsv=$('#grid');gsv.innerHTML=Array.from({length:P},(_,i)=>`<circle cx="${(i%COLS)*10+5}" cy="${Math.floor(i/COLS)*10+5}" r="3.7"/>`).join('');
+const dots=gsv.children;let st,sk,day=0,simT=null,cur=[],old=[];
+const opts=()=>({p:+$('#pc').value/100,any:$('#any').checked,wk:$('#wk').checked,sk:$('#skp').checked});
+function initSim(o){st=new Uint8Array(P);sk=new Uint8Array(P);if(o.sk)for(let i=0;i<P;i++)sk[i]=Math.random()<.25?1:0;const s=Math.floor(Math.random()*P);st[s]=1;sk[s]=0;day=0}
+function stepDay(o){day++;const wd=day%7;if(o.wk&&(wd===6||wd===0))return;const nx=st.slice();
+  for(let i=0;i<P;i++){if(!st[i]||sk[i])continue;let j;
+    if(o.any)j=Math.floor(Math.random()*P);
+    else{let dr=0,dc=0;while(!dr&&!dc){dr=Math.floor(Math.random()*3)-1;dc=Math.floor(Math.random()*3)-1}
+      const r=Math.floor(i/COLS)+dr,c=i%COLS+dc;if(r<0||r>=ROWS||c<0||c>=COLS)continue;j=r*COLS+c}
+    if(Math.random()<o.p)nx[j]=1}
+  st=nx}
+const pct=()=>{let k=0;for(let i=0;i<P;i++)k+=st[i];return k/P*100};
+function paint(){for(let i=0;i<P;i++)dots[i].setAttribute('class',(st[i]?'h':'')+(sk[i]?' s':''));
+  $('#sd').textContent='Day '+day;$('#sdn').textContent=DAYS[day%7];$('#sp').textContent=Math.round(pct())+'%'}
+function stopSim(){clearInterval(simT);simT=null;$('#srun').textContent='Run simulation'}
+function runSim(){if(simT){stopSim();return}if(cur.length)old=[cur,...old].slice(0,5);const o=opts();initSim(o);cur=[0];cur[0]=pct();paint();drawSim();
+  $('#srun').textContent='Stop';
+  simT=setInterval(()=>{stepDay(o);cur.push(pct());paint();drawSim();if(pct()>=100||day>=60)stopSim()},140)}
+const c2=$('#c2');
+function drawSim(){const W=c2.clientWidth,H=c2.clientHeight;if(!W)return;const small=W<420;
+  const m={l:42,r:20,t:12,b:30},X=d=>m.l+d/60*(W-m.l-m.r),Y=p=>H-m.b-p/100*(H-m.t-m.b);
+  const line=a=>a.map((p,d)=>(d?'L':'M')+X(d).toFixed(1)+','+Y(p).toFixed(1)).join('');
+  c2.innerHTML=axes(W,H,m,X,Y,[[0,'Day 0'],[15,'15'],[30,'30'],[45,'45'],[60,'Day 60']],[[0,'0%'],[50,'50%'],[100,'100%']],small)+
+    old.map(a=>`<path class="old" d="${line(a)}"/>`).join('')+(cur.length?`<path class="cur" d="${line(cur)}"/>`:'')}
+let trials=[];
+function run50(){stopSim();const o=opts();trials=[];
+  for(let t=0;t<50;t++){initSim(o);let hit=null;while(day<60){stepDay(o);if(pct()>=90){hit=day;break}}trials.push(hit)}
+  const ok=trials.filter(v=>v!==null);drawStrip();
+  $('#s50txt').textContent=ok.length?`Fastest: ${Math.min(...ok)} days. Slowest: ${Math.max(...ok)} days. Average: ${(ok.reduce((a,b)=>a+b,0)/ok.length).toFixed(1)} days.`+(ok.length<50?` ${50-ok.length} of 50 runs never reached 90% in 60 days (gray dots at the right).`:''):'Not one of the 50 runs reached 90% within 60 days. Which setting is holding the rumor back?'}
+const c3=$('#c3');
+function drawStrip(){const W=c3.clientWidth,H=c3.clientHeight;if(!W)return;const m={l:16,r:30,t:10,b:30};
+  const X=d=>m.l+d/62*(W-m.l-m.r);const cnt={};let s='';const r=Math.max(3,Math.min(5,(H-m.b-m.t)/24));
+  for(const v of trials){const k=v===null?62:v;cnt[k]=(cnt[k]||0)+1;s+=`<circle class="${v===null?'nv':''}" cx="${X(k)}" cy="${H-m.b-r-(cnt[k]-1)*(r*2+1)}" r="${r}"/>`}
+  const tk=[[0,'Day 0'],[20,'20'],[40,'40'],[62,'never']];
+  c3.innerHTML=`<g class="ax"><line class="bl" x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}"/>${tk.map(t=>`<text x="${X(t[0])}" y="${H-m.b+18}" text-anchor="middle">${t[1]}</text>`).join('')}</g>`+s}
+$('#srun').addEventListener('click',runSim);$('#s50').addEventListener('click',run50);
+$('#pc').addEventListener('input',()=>{$('#pcv').textContent=$('#pc').value+'%'});
+let coin=null;const cc=$('#cc');
+function flip(n){let h=0;const pts=[],ev=Math.max(1,Math.floor(n/300));for(let i=1;i<=n;i++){if(Math.floor(Math.random()*2)+1===1)h++;if(i%ev===0||i===n)pts.push([i,h/i])}
+  coin={n,h,pts};$('#cm').style.width=(h/n*100)+'%';$('#cres').textContent=`${fmt(n)} flips: ${fmt(h)} heads (${(h/n*100).toFixed(1)}%), ${fmt(n-h)} tails.`;drawCoin()}
+function drawCoin(){const W=cc.clientWidth,H=cc.clientHeight;if(!W||!coin)return;const m={l:42,r:28,t:12,b:30};
+  const X=i=>m.l+(i-1)/Math.max(1,coin.n-1)*(W-m.l-m.r),Y=p=>H-m.b-p*(H-m.t-m.b);
+  cc.innerHTML=axes(W,H,m,X,Y,[[1,'flip 1'],[coin.n,fmt(coin.n)]],[[0,'0%'],[.5,'50%'],[1,'100%']],true)+
+   `<line class="half" x1="${m.l}" x2="${W-m.r}" y1="${Y(.5)}" y2="${Y(.5)}"/><path class="ln" d="${coin.pts.map((p,k)=>(k?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('')}"/>`}
+$$('[data-f]').forEach(b=>b.addEventListener('click',()=>flip(+b.dataset.f)));
+const refl=$('#refl');refl.value=store.refl||'';refl.addEventListener('input',()=>{store.refl=refl.value;save()});
+
+/* ---------- Room 3: will it halt ---------- */
+const PR=[
+ {code:'x ← 1\nREPEAT UNTIL (x > 10)\n{\n   x ← x + 1\n}',init:()=>({x:1}),step:s=>{s.x+=1},done:s=>s.x>10,k:'x',ans:'halt',why:'x counts up 1, 2, 3 … 11. As soon as x is greater than 10, the loop stops.'},
+ {code:'x ← 5\nREPEAT UNTIL (x = 0)\n{\n   x ← x + 1\n}',init:()=>({x:5}),step:s=>{s.x+=1},done:s=>s.x===0,k:'x',ans:'loop',why:'x starts at 5 and only gets bigger, so it can never equal 0.'},
+ {code:'x ← 10\nREPEAT UNTIL (x = 0)\n{\n   x ← x - 2\n}',init:()=>({x:10}),step:s=>{s.x-=2},done:s=>s.x===0,k:'x',ans:'halt',why:'10, 8, 6, 4, 2, 0. It lands exactly on 0, so the loop stops.'},
+ {code:'x ← 9\nREPEAT UNTIL (x = 0)\n{\n   x ← x - 2\n}',init:()=>({x:9}),step:s=>{s.x-=2},done:s=>s.x===0,k:'x',ans:'loop',why:'9, 7, 5, 3, 1, −1 … it jumps right over 0 and keeps going down forever. One small change from Program 3 flips the answer.'},
+ {code:'count ← 0\nREPEAT UNTIL (count = 3)\n{\n   DISPLAY ("hi")\n}',init:()=>({count:0,hi:0}),step:s=>{s.hi++},done:s=>s.count===3,k:'count',show:s=>`count = ${s.count}, "hi" shown ${fmt(s.hi)} times`,ans:'loop',why:'Nothing inside the loop changes count, so count = 3 never becomes true. A classic bug!'},
+ {code:'n ← 27\nREPEAT UNTIL (n = 1)\n{\n   IF (n MOD 2 = 0)\n   {\n      n ← n / 2\n   }\n   ELSE\n   {\n      n ← 3 * n + 1\n   }\n}',init:()=>({n:27}),step:s=>{s.n=s.n%2===0?s.n/2:3*s.n+1},done:s=>s.n===1,k:'n',ans:'halt',why:'Starting at 27, n climbs as high as 9,232 before it finally reaches 1 after 111 passes. It halts, but you probably could not tell just by reading the code.'}];
+let pi=0,trT=null;const preds=store.preds&&store.preds.length===PR.length?store.preds:new Array(PR.length).fill(null);
+const show=(p,s)=>p.show?p.show(s):`${p.k} = ${fmt(s[p.k])}`;
+function stopTrace(){clearInterval(trT);trT=null;$('#trun').textContent='Run'}
+function showProg(){stopTrace();const p=PR[pi];$('#pnum').textContent=`Program ${pi+1} of ${PR.length}`;$('#pcode').textContent=p.code;
+  $$('.pred').forEach(b=>b.classList.toggle('sel',preds[pi]===b.dataset.v));
+  const v=preds[pi];$('#pverd').innerHTML=v?`<div class="verd ${v===p.ans?'ok':'no'}"><b>${v===p.ans?'Correct!':'Not quite.'} It ${p.ans==='halt'?'halts':'runs forever'}.</b>${esc(p.why)}</div>`:'';
+  $('#tvar').textContent=show(p,p.init());$('#tsteps').textContent='0 loop passes';$('#tlog').textContent='';
+  $('#tmsg').textContent='The computer will try up to 1,000 passes through the loop.';
+  $('#collatz').hidden=pi!==PR.length-1;$('#pprev').disabled=pi===0;$('#pnext').disabled=pi===PR.length-1}
+function runTrace(){if(trT){stopTrace();return}const p=PR[pi],s=p.init(),log=[];let k=0;$('#trun').textContent='Stop';$('#tmsg').textContent='Running…';
+  trT=setInterval(()=>{for(let r=0;r<(k>40?10:1);r++){
+      if(p.done(s)){stopTrace();$('#tmsg').textContent=`Halted after ${fmt(k)} passes. The loop condition became true.`;return}
+      if(k>=1000){stopTrace();$('#tmsg').textContent='Still running after 1,000 passes. Is it stuck forever, or would it stop on pass 1,001? Just watching can’t prove it. You have to reason about the code.';return}
+      p.step(s);k++;log.push(fmt(s[p.k]))}
+    $('#tvar').textContent=show(p,s);$('#tsteps').textContent=fmt(k)+(k===1?' loop pass':' loop passes');$('#tlog').textContent=log.slice(-14).join(', ')},45)}
+$$('.pred').forEach(b=>b.addEventListener('click',()=>{preds[pi]=b.dataset.v;store.preds=preds;save();const t=$('#tmsg').textContent,tv=$('#tvar').textContent,running=!!trT;
+  $$('.pred').forEach(x=>x.classList.toggle('sel',x===b));const p=PR[pi],v=preds[pi];
+  $('#pverd').innerHTML=`<div class="verd ${v===p.ans?'ok':'no'}"><b>${v===p.ans?'Correct!':'Not quite.'} It ${p.ans==='halt'?'halts':'runs forever'}.</b>${esc(p.why)}</div>`;if(!running){$('#tmsg').textContent=t;$('#tvar').textContent=tv}}));
+$('#pprev').addEventListener('click',()=>{if(pi>0){pi--;showProg()}});$('#pnext').addEventListener('click',()=>{if(pi<PR.length-1){pi++;showProg()}});
+$('#trun').addEventListener('click',runTrace);
+$('#cgo').addEventListener('click',()=>{const v=$('#cn').value.trim();if(!/^\d{1,12}$/.test(v)||+v<1){$('#cout').textContent='Type a whole number from 1 to 999,999,999,999.';return}
+  let n=BigInt(v),hi=n,k=0;while(n!==1n&&k<1e6){n=n%2n?3n*n+1n:n/2n;if(n>hi)hi=n;k++}
+  $('#cout').textContent=n===1n?`Starting at ${BigInt(v).toLocaleString('en-US')}: reached 1 after ${fmt(k)} passes. Highest value along the way: ${hi.toLocaleString('en-US')}.`:'Gave up after a million passes!'});
+
+const HS=[
+ 'Imagine a genius builds the HALT-O-MATIC. You feed it any program plus that program’s input, and it always answers correctly by lighting up HALTS or LOOPS.',
+ 'Now write a sneaky program called CONTRARY. It hands a program to the HALT-O-MATIC, then does the opposite of the answer. If the light says HALTS, CONTRARY loops forever. If it says LOOPS, CONTRARY stops right away.',
+ 'Here’s the trap: ask the HALT-O-MATIC about CONTRARY itself. If it lights HALTS, CONTRARY loops forever, so it was wrong. If it lights LOOPS, CONTRARY stops, so it was wrong again.',
+ 'Every possible answer is wrong, so a HALT-O-MATIC can’t exist. No algorithm can decide, for every program and input, whether it halts. Alan Turing proved this in 1936. That is what makes the Halting Problem undecidable.'];
+let hi=0;
+function hsvg(k){const lamps=k===2?['on','on']:['',''];let s=`<svg viewBox="0 0 400 210" role="img" aria-label="Diagram of the HALT-O-MATIC thought experiment"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs><g class="${k===3?'dim':''}">`+
+  `<rect class="mbox" x="200" y="30" width="185" height="140" rx="16"/><text class="t" x="292" y="62" text-anchor="middle">HALT-O-MATIC</text>`+
+  `<circle class="lamp ${lamps[0]}" cx="250" cy="110" r="16"/><circle class="lamp ${lamps[1]}" cx="335" cy="110" r="16"/><text x="250" y="150" text-anchor="middle">HALTS</text><text x="335" y="150" text-anchor="middle">LOOPS</text>`;
+  if(k===2)s+=`<path class="xx" d="M240,100l20,20M260,100l-20,20M325,100l20,20M345,100l-20,20"/>`;s+='</g>';
+  if(k===0)s+=`<rect class="card" x="14" y="70" width="140" height="64" rx="10"/><text x="84" y="98" text-anchor="middle">any program</text><text x="84" y="117" text-anchor="middle">+ its input</text><path class="ar" style="color:var(--ink)" d="M156,102H194"/>`;
+  else s+=`<rect class="card" x="10" y="44" width="160" height="116" rx="10"/><text class="t" x="90" y="72" text-anchor="middle">CONTRARY</text><text x="90" y="100" text-anchor="middle">says HALTS → loop</text><text x="90" y="122" text-anchor="middle">says LOOPS → stop</text><text x="90" y="146" text-anchor="middle" style="fill:var(--mag)">do the opposite!</text><path class="ar" style="color:var(--ink)" d="M172,102H194"/>`;
+  if(k===3)s+=`<path class="xx" d="M210,40L375,160"/><text class="t" x="292" y="196" text-anchor="middle" style="fill:var(--bad)">can’t exist</text>`;return s+'</svg>'}
+function showHS(){$('#hsv').innerHTML=hsvg(hi);$('#htx').textContent=HS[hi];$('#hdots').innerHTML=HS.map((_,i)=>`<i class="${i===hi?'on':''}"></i>`).join('');$('#hb').disabled=hi===0;$('#hn').disabled=hi===HS.length-1}
+$('#hb').addEventListener('click',()=>{if(hi>0){hi--;showHS()}});$('#hn').addEventListener('click',()=>{if(hi<HS.length-1){hi++;showHS()}});
+
+const SORT=[
+ ['Is this number even?','d','Check whether n MOD 2 = 0. One step, and it always gives a correct answer.'],
+ ['Given ANY program and its input, will the program eventually stop?','u','This is the Halting Problem. Turing proved no algorithm can answer it correctly for every program.'],
+ ['Is this list sorted from smallest to largest?','d','Compare each pair of neighbors. It always finishes with a correct yes or no.'],
+ ['Given ANY two programs, do they always produce the same output?','u','An algorithm that answered this for every pair could be used to solve the Halting Problem, so it is undecidable too.'],
+ ['Is this whole number prime?','d','Try dividing by every number from 2 up to n − 1. Slow for huge numbers, but it always finishes with the right answer.'],
+ ['Will ANY program ever display the word “error”?','u','An algorithm that answered this for every program could also be used to solve the Halting Problem.'],
+ ['Is there a road route from Boston to Denver on this map?','d','Search outward from Boston until you reach Denver or run out of roads. It always finishes.'],
+ ['Is there a road trip through these 15 cities shorter than 2,000 miles?','d','Decidable: checking every route always gives an answer. It just takes unreasonable time. Decidable is not the same as fast!']];
+const sorts=store.sorts&&store.sorts.length===SORT.length?store.sorts:new Array(SORT.length).fill(null);
+function renderSort(){$('#sortl').innerHTML=SORT.map((s,i)=>{const v=sorts[i];return `<div class="sc ${v?(v===s[1]?'ok':'no'):''}"><p>${esc(s[0])}</p><div class="row"><button class="btn${v==='d'?' p':''}" data-s="${i}" data-v="d">Decidable</button><button class="btn${v==='u'?' p':''}" data-s="${i}" data-v="u">Undecidable</button></div>${v?`<p class="why"><strong>${v===s[1]?'Correct.':'Not quite.'} ${s[1]==='d'?'Decidable.':'Undecidable.'}</strong> ${esc(s[2])}</p>`:''}</div>`}).join('');
+  const done=sorts.filter(Boolean).length;$('#sscore').textContent=done?`${sorts.filter((v,i)=>v===SORT[i][1]).length} of ${done} correct so far.`:''}
+$('#sortl').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sorts[+b.dataset.s]=b.dataset.v;store.sorts=sorts;save();renderSort()});
+
+/* ---------- Quizzes ---------- */
+const QZ={
+ eff:[{q:'A sorted list contains 128 numbers. What is the greatest number of list elements binary search might examine to find a value?',o:['7','8','64','128'],a:1,e:'Each check cuts the list in half: 128, 64, 32, 16, 8, 4, 2, 1. That is 8 checks in the worst case.'},
+  {q:'Which algorithm runs in unreasonable time as n grows?',o:['One that looks at each of the n items once','One that compares every item to every other item (about n² steps)','One that tries every possible group of items (about 2ⁿ steps)','One that cuts the list in half each step'],a:2,e:'2ⁿ is exponential. Adding just one item doubles the work. n and n² are polynomial, so they are reasonable.'},
+  {q:'Why would a programmer use a heuristic to solve a problem?',o:['To guarantee the best possible answer','Because the exact answer would take an unreasonable amount of time to find','Because heuristics never make mistakes','To make the program use more memory'],a:1,e:'A heuristic trades a guaranteed-best answer for a good-enough answer found in reasonable time, like the nearest-city rule in the road trip.'},
+  {q:'Binary search can only be used on a list that is…',o:['short','made of numbers only','sorted','stored in a database'],a:2,e:'Binary search decides which half to throw away by comparing to the middle value. That only works when the list is in order.'}],
+ sim:[{q:'Which is a benefit of using a simulation instead of a real-world experiment?',o:['Simulations always produce exactly what will happen','Simulations can test ideas that would be too costly or dangerous to try for real','Simulations never contain bias','Simulations do not need any data'],a:1,e:'Simulations let us explore “what if” questions safely and cheaply, like how a disease or rumor might spread.'},
+  {q:'A city’s traffic simulation leaves out weather. Which statement is most accurate?',o:['The simulation is useless','The simplification may make the results differ from what really happens','Leaving out details always makes a simulation more accurate','Weather has no effect on traffic'],a:1,e:'Simulations simplify on purpose, but what gets left out can bias the results. Good modelers ask what their simplifications might cost.'},
+  {q:'Why does the rumor simulation give a different result each time with the same settings?',o:['The program has a bug','It uses random number generation to model real-world variability','The computer gets tired','Simulations always change their own code'],a:1,e:'Random numbers (like RANDOM(a, b)) model chance events. That is why we run many trials.'},
+  {q:'What is the main reason to run a simulation many times?',o:['It guarantees the exact real-world outcome','It removes all bias from the model','It shows the range and pattern of likely outcomes','It makes each run faster'],a:2,e:'More trials give a better picture of what usually happens and how much results vary, just like 10,000 coin flips versus 10.'}],
+ halt:[{q:'Which best describes an undecidable problem?',o:['A problem that takes a long time to solve','A problem for which no algorithm can always give a correct yes-or-no answer for every input','A problem with more than one correct answer','A problem that has not been studied yet'],a:1,e:'Undecidable means no algorithm can exist that answers correctly for all inputs, no matter how much time it gets.'},
+  {q:'Which statement about undecidable problems is true?',o:['They can never be solved for any input','Some inputs may be solvable, but no single algorithm solves every input','They can be solved with a fast enough computer','They only happen with very large inputs'],a:1,e:'You solved several halting cases in this room. What cannot exist is one algorithm that works for every program.'},
+  {q:'A student’s program has been running for an hour. The student says, “It will definitely run forever.” What is the problem with this reasoning?',o:['Programs can’t run for an hour','The program might still stop later; watching for a while can’t prove it loops forever','Every program eventually stops','The student should have used binary search'],a:1,e:'Just like the 1,000-pass tracer: “still running” never proves “runs forever.”'},
+  {q:'“Is there a route through these 15 cities shorter than 2,000 miles?” This problem is…',o:['undecidable, because it takes so long','decidable, although checking every route may take unreasonable time','undecidable, because the answer could be no','not a decision problem'],a:1,e:'An algorithm (check every route) always finishes with the right yes-or-no answer, so it is decidable. Slow is not the same as undecidable.'}]};
+const score={};
+function renderQuiz(key){const box=$(`.quiz[data-q="${key}"]`);score[key]={};
+  box.innerHTML=`<h3>Check yourself: AP-style practice</h3>`+QZ[key].map((q,i)=>`<div class="qq" data-i="${i}"><p class="qt">${i+1}. ${esc(q.q)}</p><div class="opts">${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${'ABCD'[j]}. ${esc(o)}</button>`).join('')}</div><p class="ex" hidden></p></div>`).join('')+
+  `<div class="qs"><span class="qsc">0 of ${QZ[key].length} answered</span><button class="btn retry">Try again</button></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('.opt');const box=e.target.closest('.quiz');if(!box)return;const key=box.dataset.q;
+  if(e.target.closest('.retry')){renderQuiz(key);return}if(!b)return;const qq=b.closest('.qq'),i=+qq.dataset.i,q=QZ[key][i];if(i in score[key])return;
+  const j=+b.dataset.j,ok=j===q.a;score[key][i]=ok;qq.querySelectorAll('.opt')[q.a].classList.add('ok');if(!ok)b.classList.add('no');
+  const ex=qq.querySelector('.ex');ex.hidden=false;ex.innerHTML=`<b>${ok?'Correct.':`Not quite. The answer is ${'ABCD'[q.a]}.`}</b> ${esc(q.e)}`;
+  const v=Object.values(score[key]);box.querySelector('.qsc').textContent=`${v.filter(Boolean).length} correct out of ${v.length} answered (${QZ[key].length} total)`});
+
+/* ---------- Results ---------- */
+const nm=$('#nm');nm.value=store.name||'';
+function buildResults(){const q=k=>{const v=Object.values(score[k]||{});return `${v.filter(Boolean).length} of ${QZ[k].length}`+(v.length<QZ[k].length?` (${v.length} answered)`:'')};
+  const hp=preds.filter((v,i)=>v===PR[i].ans).length,ha=preds.filter(Boolean).length,sc=sorts.filter((v,i)=>v===SORT[i][1]).length,sa=sorts.filter(Boolean).length;
+  const rows=[['Room 1 quiz: Efficiency',q('eff')],['Room 2 quiz: Simulations',q('sim')],['Room 3 quiz: Undecidable problems',q('halt')],['Will It Halt? predictions',`${hp} of ${PR.length}`+(ha<PR.length?` (${ha} answered)`:'')],['Decidable or undecidable sort',`${sc} of ${SORT.length}`+(sa<SORT.length?` (${sa} answered)`:'')]];
+  $('#rbody').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')+`<tr><td colspan="2"><strong>Simulation reflection:</strong> ${refl.value.trim()?esc(refl.value.trim()):'<span class="note">not written yet (Room 2)</span>'}</td></tr>`;
+  $('#rtxt').value=`The Algorithm Lab: results\nName: ${nm.value.trim()||'(no name)'}\n\n`+rows.map(r=>`${r[0]}: ${r[1]}`).join('\n')+`\n\nSimulation reflection:\n${refl.value.trim()||'(blank)'}\n`}
+nm.addEventListener('input',()=>{store.name=nm.value;save();buildResults()});
+$('#rcopy').addEventListener('click',()=>{buildResults();const t=$('#rtxt').value;
+  const fail=()=>{$('#rtxt').select();$('#rmsg2').textContent='Your text is selected below. Copy it, then paste it into an email to dware@brimmer.org.'};
+  try{navigator.clipboard.writeText(t).then(()=>{$('#rmsg2').textContent='Copied! Paste it into an email to dware@brimmer.org or into Canvas.'},fail)}catch(e){fail()}});
+
+/* ---------- Routing and start ---------- */
+const ROOMS=['efficiency','simulations','halting','results'];
+function route(){let h=location.hash.slice(1);if(!ROOMS.includes(h))h='efficiency';
+  $$('.room').forEach(r=>r.hidden=r.id!=='r-'+h);$$('.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.r===h?'page':'false'));if(h==='results')buildResults()}
+window.addEventListener('hashchange',route);
+const roC1=new ResizeObserver(drawC1),roMap=new ResizeObserver(drawMap),roSim=new ResizeObserver(drawSim),roStrip=new ResizeObserver(drawStrip),roCoin=new ResizeObserver(drawCoin);
+roC1.observe(c1);roMap.observe(tmap);roSim.observe(c2);roStrip.observe(c3);roCoin.observe(cc);
+setupRace();setCities();initSim(opts());paint();drawSim();showProg();showHS();renderSort();['eff','sim','halt'].forEach(renderQuiz);route();
+}
+</script>
+</body>
+</html>
